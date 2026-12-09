@@ -1,0 +1,6 @@
+{
+  "name": "AI Text Summariser",
+  "description": "An intelligent, full-stack AI Text Summariser powered by Google Gemini that distills lengthy articles, research papers, and documents into clear Short, Medium, and Long summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

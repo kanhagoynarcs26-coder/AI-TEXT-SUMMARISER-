@@ -1,4 +1,6 @@
 export type SummaryMode = 'short' | 'medium' | 'long';
+export type DocumentFileType = 'pdf' | 'docx' | 'txt';
+export type ItemCountOption = 5 | 10 | 15;
 
 export interface UserRecord {
   id: string;
@@ -25,6 +27,47 @@ export interface SummaryRecord {
   keyPoints: string[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface DocumentPage {
+  pageNumber: number;
+  text: string;
+}
+
+export interface DocumentRecord {
+  id: string;
+  ownerId: string;
+  fileName: string;
+  fileSize: number;
+  fileType: DocumentFileType;
+  pageCount: number;
+  pages: DocumentPage[];
+  extractedText: string;
+  createdAt: string;
+}
+
+export interface PublicDocument {
+  id: string;
+  ownerId: string;
+  fileName: string;
+  fileSize: number;
+  fileType: DocumentFileType;
+  pageCount: number;
+  wordCount: number;
+  charCount: number;
+  previewText: string;
+  createdAt: string;
+}
+
+export interface DocumentChatMessage {
+  id: string;
+  documentId: string;
+  ownerId: string;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: number[];
+  grounded: boolean;
+  createdAt: string;
 }
 
 export interface AuthenticatedUser {

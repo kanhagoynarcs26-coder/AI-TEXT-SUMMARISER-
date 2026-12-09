@@ -1,8 +1,15 @@
-import { AlertCircle, ArrowLeft, Check, Copy, Download, Loader2, Save } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Loader2, Save } from 'lucide-react';
 import { useState } from 'react';
 import { ApiClientError, saveSummaryApi, updateSummaryApi } from '../lib/api.ts';
-import { countWords, downloadSummaryAsTxt, estimateReadingSeconds, formatDuration } from '../lib/textMetrics.ts';
-import type { SummaryMode, SummaryRecord, User, WorkspaceDraft } from '../types.ts';
+import { countWords, estimateReadingSeconds, formatDuration } from '../lib/textMetrics.ts';
+import type {
+  ExportDocumentPayload,
+  SummaryMode,
+  SummaryRecord,
+  User,
+  WorkspaceDraft,
+} from '../types.ts';
+import { ExportActionBar } from './tools/ExportActionBar.tsx';
 
 interface SummaryReviewPageProps {
   draft: WorkspaceDraft;
@@ -13,6 +20,7 @@ interface SummaryReviewPageProps {
   onBackToHome: () => void;
   onSavedRecord: (record: SummaryRecord) => void;
   onNotify: (message: string) => void;
+  onSendToExportCenter?: (payload: ExportDocumentPayload) => void;
 }
 
 const MODES: SummaryMode[] = ['short', 'medium', 'long'];
@@ -26,8 +34,8 @@ export function SummaryReviewPage({
   onBackToHome,
   onSavedRecord,
   onNotify,
+  onSendToExportCenter,
 }: SummaryReviewPageProps) {
-  const [copied, setCopied] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -42,27 +50,18 @@ export function SummaryReviewPage({
   const summaryReadSec = estimateReadingSeconds(summaryWords);
   const timeSavedSec = Math.max(0, sourceReadSec - summaryReadSec);
 
-  const handleCopy = async () => {
-    if (!draft.summaryText.trim()) return;
-    try {
-      await navigator.clipboard.writeText(draft.summaryText);
-      setCopied(true);
-      onNotify('Summary copied to clipboard.');
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setErrorMessage('Clipboard copy failed. Please copy the text manually.');
-    }
-  };
-
-  const handleDownload = () => {
-    if (!draft.summaryText.trim()) return;
-    downloadSummaryAsTxt({
-      title: draft.title,
-      mode: draft.mode,
-      summaryText: draft.summaryText,
-    });
-    onNotify('Downloaded summary as TXT.');
-  };
+  const exportPayload: ExportDocumentPayload | null = draft.summaryText.trim()
+    ? {
+        title: draft.title.trim() || 'Untitled Summary',
+        subtitle: `${draft.mode.toUpperCase()} Summary Review`,
+        sections: [
+          { heading: 'Summary', paragraphs: [draft.summaryText.trim()] },
+          ...(draft.keyPoints.length > 0
+            ? [{ heading: 'Key Points', bullets: draft.keyPoints }]
+            : []),
+        ],
+      }
+    : null;
 
   const handleSave = async () => {
     setErrorMessage(null);
@@ -161,31 +160,18 @@ export function SummaryReviewPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleCopy}
-            disabled={!draft.summaryText.trim()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#CFE3D6] bg-white px-4 text-xs font-semibold text-[#17251D] whitespace-nowrap transition-colors hover:bg-[#E2F0E7] disabled:opacity-40 dark:border-[#243D2E] dark:bg-[#122018] dark:text-[#EDF6F0]"
-          >
-            {copied ? <Check className="h-4 w-4 text-[#269442]" /> : <Copy className="h-4 w-4" />}
-            <span>{copied ? 'Copied' : 'Copy Output'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={!draft.summaryText.trim()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#CFE3D6] bg-white px-4 text-xs font-semibold text-[#17251D] whitespace-nowrap transition-colors hover:bg-[#E2F0E7] disabled:opacity-40 dark:border-[#243D2E] dark:bg-[#122018] dark:text-[#EDF6F0]"
-          >
-            <Download className="h-4 w-4" />
-            <span>Download TXT</span>
-          </button>
+          <ExportActionBar
+            payload={exportPayload}
+            onNotify={onNotify}
+            onSendToExportCenter={onSendToExportCenter}
+            onError={setErrorMessage}
+          />
 
           <button
             type="button"
             onClick={handleSave}
             disabled={isSaving || !draft.summaryText.trim()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#269442] px-4 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#1E7A36] disabled:opacity-50"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#269442] px-4 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#1E7A36] disabled:opacity-50"
           >
             {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span>{draft.savedId ? 'Save Changes' : 'Save Summary'}</span>

@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env, getAllowedOrigins } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorMiddleware.js';
 import { summaryRouter } from './routes/summaryRoutes.js';
+import { toolRouter } from './routes/toolRoutes.js';
 import { HttpError } from './validators/summaryValidator.js';
 
 export function createBackendApp() {
@@ -47,6 +48,7 @@ export function createBackendApp() {
   });
 
   app.use('/api', summaryRouter);
+  app.use('/api', toolRouter);
   app.use(notFoundHandler);
   app.use(errorHandler);
 

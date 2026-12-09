@@ -7,14 +7,25 @@ import { SettingsPage } from './components/SettingsPage.tsx';
 import { Sidebar } from './components/Sidebar.tsx';
 import { SummarizerWorkspace } from './components/SummarizerWorkspace.tsx';
 import { SummaryReviewPage } from './components/SummaryReviewPage.tsx';
+import { ToolsWorkspace } from './components/ToolsWorkspace.tsx';
 import { UsageGuidePage } from './components/UsageGuidePage.tsx';
-import type { AppPage, SummaryMode, SummaryRecord, User, WorkspaceDraft } from './types.ts';
+import type {
+  AppPage,
+  ExportDocumentPayload,
+  SummaryMode,
+  SummaryRecord,
+  ToolId,
+  User,
+  WorkspaceDraft,
+} from './types.ts';
 
 const THEME_STORAGE_KEY = 'ai_summariser_theme_preference';
 const DEFAULT_MODE_STORAGE_KEY = 'ai_summariser_default_mode';
 
 export default function App() {
   const [activePage, setActivePage] = useState<AppPage>('home');
+  const [activeTool, setActiveTool] = useState<ToolId>('document');
+  const [activeExportPayload, setActiveExportPayload] = useState<ExportDocumentPayload | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -61,6 +72,13 @@ export default function App() {
     }
   }, [darkMode]);
 
+  const notify = (message: string) => {
+    setToastMessage(message);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === message ? null : prev));
+    }, 2600);
+  };
+
   const handleChangeDefaultMode = (mode: SummaryMode) => {
     setDefaultMode(mode);
     setDraft((prev) => ({ ...prev, mode }));
@@ -70,13 +88,6 @@ export default function App() {
       // Ignore storage failures
     }
     notify(`Default summary mode set to ${mode}.`);
-  };
-
-  const notify = (message: string) => {
-    setToastMessage(message);
-    setTimeout(() => {
-      setToastMessage((prev) => (prev === message ? null : prev));
-    }, 2600);
   };
 
   const handleAuthenticated = (nextUser: User, nextToken: string) => {
@@ -114,6 +125,13 @@ export default function App() {
     setHistoryRefreshKey((k) => k + 1);
   };
 
+  const handleSendToExportCenter = (payload: ExportDocumentPayload) => {
+    setActiveExportPayload(payload);
+    setActiveTool('export');
+    setActivePage('tools');
+    notify('Loaded document into Export Center.');
+  };
+
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#EFF7F2] text-[#17251D] transition-colors dark:bg-[#0C1510] dark:text-[#EDF6F0]">
       <Navbar
@@ -130,7 +148,9 @@ export default function App() {
       <div className="mx-auto flex w-full max-w-[1440px] flex-1">
         <Sidebar
           activePage={activePage}
+          activeTool={activeTool}
           onNavigate={setActivePage}
+          onSelectTool={setActiveTool}
           isOpen={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
           user={user}
@@ -151,6 +171,21 @@ export default function App() {
             />
           )}
 
+          {activePage === 'tools' && (
+            <ToolsWorkspace
+              activeTool={activeTool}
+              onSelectTool={setActiveTool}
+              draft={draft}
+              activeExportPayload={activeExportPayload}
+              onSendToExportCenter={handleSendToExportCenter}
+              user={user}
+              token={token}
+              onRequireAuth={() => setAuthModalOpen(true)}
+              onSavedRecord={handleSavedRecord}
+              onNotify={notify}
+            />
+          )}
+
           {activePage === 'review' && (
             <SummaryReviewPage
               draft={draft}
@@ -161,6 +196,7 @@ export default function App() {
               onBackToHome={() => setActivePage('home')}
               onSavedRecord={handleSavedRecord}
               onNotify={notify}
+              onSendToExportCenter={handleSendToExportCenter}
             />
           )}
 
@@ -219,6 +255,13 @@ export default function App() {
         <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-2 px-4 text-xs text-[#486053] sm:flex-row sm:px-6 dark:text-[#9CB5A6]">
           <p className="font-semibold text-[#17251D] dark:text-[#EDF6F0]">AI Text Summariser</p>
           <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => setActivePage('tools')}
+              className="hover:text-[#269442] dark:hover:text-[#4CD46E]"
+            >
+              AI Tools
+            </button>
             <button
               type="button"
               onClick={() => setActivePage('guide')}

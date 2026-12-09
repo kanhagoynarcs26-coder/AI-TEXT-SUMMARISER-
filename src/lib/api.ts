@@ -1,6 +1,16 @@
 import type {
+  ActionItemsResult,
+  DocumentChatMessage,
+  ExtractedArticleData,
+  ExtractedDocumentData,
   GeneratedSummary,
+  ItemCountOption,
+  KeyPointsResult,
+  MultilingualSummaryResult,
   PaginatedSummaries,
+  PublicDocument,
+  QuizAndFlashcardsResult,
+  StudyNotesResult,
   SummaryMode,
   SummaryRecord,
   User,
@@ -26,7 +36,8 @@ async function requestJson<T>(
   token?: string | null
 ): Promise<T> {
   const headers = new Headers(options.headers);
-  if (options.body && !headers.has('Content-Type')) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body && !isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   if (token) {
@@ -65,6 +76,9 @@ async function requestJson<T>(
   return payload as T;
 }
 
+// ---------------------------------------------------------------------------
+// Existing Auth & Summary Endpoints (Preserved)
+// ---------------------------------------------------------------------------
 export async function signupUser(input: {
   name: string;
   email: string;
@@ -166,6 +180,188 @@ export async function updateSummaryApi(
 export async function deleteSummaryApi(id: string, token: string): Promise<void> {
   await requestJson<{ deleted: boolean }>(
     `/api/summaries/${encodeURIComponent(id)}`,
+    { method: 'DELETE' },
+    token
+  );
+}
+
+// ---------------------------------------------------------------------------
+// New AI Tool Endpoints
+// ---------------------------------------------------------------------------
+export async function extractDocumentApi(file: File): Promise<ExtractedDocumentData> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await requestJson<{ data: ExtractedDocumentData }>('/api/documents/extract', {
+    method: 'POST',
+    body: form,
+  });
+  return res.data;
+}
+
+export async function summarizeDocumentApi(
+  file: File,
+  mode: SummaryMode
+): Promise<{ document: ExtractedDocumentData; summary: GeneratedSummary }> {
+  const form = new FormData();
+  form.append('file', file);
+  form.append('mode', mode);
+  const res = await requestJson<{
+    data: { document: ExtractedDocumentData; summary: GeneratedSummary };
+  }>('/api/documents/summarize', {
+    method: 'POST',
+    body: form,
+  });
+  return res.data;
+}
+
+export async function extractUrlArticleApi(url: string): Promise<ExtractedArticleData> {
+  const res = await requestJson<{ data: ExtractedArticleData }>('/api/url/extract', {
+    method: 'POST',
+    body: JSON.stringify({ url }),
+  });
+  return res.data;
+}
+
+export async function summarizeUrlArticleApi(
+  url: string,
+  mode: SummaryMode
+): Promise<{ article: ExtractedArticleData; summary: GeneratedSummary }> {
+  const res = await requestJson<{
+    data: { article: ExtractedArticleData; summary: GeneratedSummary };
+  }>('/api/url/summarize', {
+    method: 'POST',
+    body: JSON.stringify({ url, mode }),
+  });
+  return res.data;
+}
+
+export async function extractKeyPointsApi(input: {
+  sourceText: string;
+  count: ItemCountOption;
+  title?: string;
+}): Promise<KeyPointsResult> {
+  const res = await requestJson<{ data: KeyPointsResult }>('/api/key-points/extract', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.data;
+}
+
+export async function generateMultilingualSummaryApi(input: {
+  sourceText: string;
+  targetLanguage: string;
+  mode: SummaryMode;
+  title?: string;
+}): Promise<MultilingualSummaryResult> {
+  const res = await requestJson<{ data: MultilingualSummaryResult }>('/api/summaries/multilingual', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.data;
+}
+
+export async function generateStudyNotesApi(input: {
+  sourceText: string;
+  title?: string;
+}): Promise<StudyNotesResult> {
+  const res = await requestJson<{ data: StudyNotesResult }>('/api/notes/generate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.data;
+}
+
+export async function generateQuizApi(input: {
+  sourceText: string;
+  count: ItemCountOption;
+  title?: string;
+}): Promise<QuizAndFlashcardsResult> {
+  const res = await requestJson<{ data: QuizAndFlashcardsResult }>('/api/quiz/generate', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.data;
+}
+
+export async function extractActionItemsApi(input: {
+  sourceText: string;
+  title?: string;
+}): Promise<ActionItemsResult> {
+  const res = await requestJson<{ data: ActionItemsResult }>('/api/action-items/extract', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return res.data;
+}
+
+export async function uploadDocumentForChatApi(file: File, token: string): Promise<PublicDocument> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await requestJson<{ data: PublicDocument }>(
+    '/api/documents/upload',
+    {
+      method: 'POST',
+      body: form,
+    },
+    token
+  );
+  return res.data;
+}
+
+export async function listDocumentsApi(token: string): Promise<PublicDocument[]> {
+  const res = await requestJson<{ data: { items: PublicDocument[] } }>(
+    '/api/documents',
+    { method: 'GET' },
+    token
+  );
+  return res.data.items;
+}
+
+export async function getDocumentChatApi(
+  documentId: string,
+  token: string
+): Promise<{ document: PublicDocument; messages: DocumentChatMessage[] }> {
+  const res = await requestJson<{
+    data: { document: PublicDocument; messages: DocumentChatMessage[] };
+  }>(`/api/documents/${encodeURIComponent(documentId)}`, { method: 'GET' }, token);
+  return res.data;
+}
+
+export async function sendDocumentQuestionApi(
+  documentId: string,
+  question: string,
+  token: string
+): Promise<{
+  reply: { answer: string; citations: number[]; grounded: boolean; model: string };
+  messages: DocumentChatMessage[];
+}> {
+  const res = await requestJson<{
+    data: {
+      reply: { answer: string; citations: number[]; grounded: boolean; model: string };
+      messages: DocumentChatMessage[];
+    };
+  }>(
+    `/api/documents/${encodeURIComponent(documentId)}/chat`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ question }),
+    },
+    token
+  );
+  return res.data;
+}
+
+export async function clearDocumentChatApi(documentId: string, token: string): Promise<void> {
+  await requestJson<{ cleared: boolean }>(
+    `/api/documents/${encodeURIComponent(documentId)}/chat`,
+    { method: 'DELETE' },
+    token
+  );
+}
+
+export async function deleteDocumentApi(documentId: string, token: string): Promise<void> {
+  await requestJson<{ deleted: boolean }>(
+    `/api/documents/${encodeURIComponent(documentId)}`,
     { method: 'DELETE' },
     token
   );

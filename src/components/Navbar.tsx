@@ -14,6 +14,7 @@ interface NavbarProps {
 
 const NAV_ITEMS: { id: AppPage; label: string }[] = [
   { id: 'home', label: 'Home' },
+  { id: 'tools', label: 'Tools' },
   { id: 'review', label: 'Summary Review' },
   { id: 'history', label: 'History' },
   { id: 'guide', label: 'Usage Guide' },
